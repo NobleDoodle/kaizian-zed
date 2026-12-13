@@ -69,15 +69,21 @@ ensure_contrast() {
     local bg_hex="$3"
 
     awk -v target="$target_hex" -v fg="$fg_hex" -v bg="$bg_hex" '
+    # Two hex digits to a number, in plain POSIX awk (Debian'"'"'s default awk is mawk,
+    # which has no strtonum).
+    function hex2(h) {
+        h = tolower(h)
+        return (index("0123456789abcdef", substr(h, 1, 1)) - 1) * 16 + index("0123456789abcdef", substr(h, 2, 1)) - 1
+    }
     function linearize(c) {
         c = c / 255.0;
         if (c <= 0.03928) return c / 12.92;
         return ((c + 0.055) / 1.055) ^ 2.4;
     }
     function luminance(hex) {
-        r = strtonum("0x" substr(hex, 2, 2))
-        g = strtonum("0x" substr(hex, 4, 2))
-        b = strtonum("0x" substr(hex, 6, 2))
+        r = hex2(substr(hex, 2, 2))
+        g = hex2(substr(hex, 4, 2))
+        b = hex2(substr(hex, 6, 2))
         return 0.2126 * linearize(r) + 0.7152 * linearize(g) + 0.0722 * linearize(b)
     }
     function contrast(l1, l2) {
@@ -94,13 +100,13 @@ ensure_contrast() {
             exit
         }
 
-        fg_r = strtonum("0x" substr(fg, 2, 2))
-        fg_g = strtonum("0x" substr(fg, 4, 2))
-        fg_b = strtonum("0x" substr(fg, 6, 2))
+        fg_r = hex2(substr(fg, 2, 2))
+        fg_g = hex2(substr(fg, 4, 2))
+        fg_b = hex2(substr(fg, 6, 2))
 
-        t_r = strtonum("0x" substr(target, 2, 2))
-        t_g = strtonum("0x" substr(target, 4, 2))
-        t_b = strtonum("0x" substr(target, 6, 2))
+        t_r = hex2(substr(target, 2, 2))
+        t_g = hex2(substr(target, 4, 2))
+        t_b = hex2(substr(target, 6, 2))
 
         best_p = 100
         for (p = 0; p <= 100; p += 5) {
