@@ -119,7 +119,7 @@ setup_kaizian_hooks() {
 }
 
 setup_user() {
-    info "Setting up kaizian-zed for user: $USER"
+    info "Setting up kaizian-zed for user: ${USER:-$(id -un)}"
     echo ""
 
     mkdir -p "$ZED_THEMES_DIR"
