@@ -1,86 +1,53 @@
-# Omazed
+# kaizian-zed
 
-Live theme switching for Zed in Omarchy. Omazed generates a Zed theme from the current Omarchy palette and keeps it in sync when you change themes.
+Keeps the [Zed](https://zed.dev) editor in [Kaizian's](https://github.com/NobleDoodle/kaizian)
+theme and font. It generates a Zed theme, **Kaizian**, from the current Kaizian palette and
+regenerates it on every theme change; Zed reloads it live.
 
-## Features
+A fork of aps's [omazed](https://github.com/aps6/omazed) (MIT), with Kaizian's names,
+commands and paths throughout, so it needs no compatibility layer. Kaizian's own changes:
+the current theme is read from `~/.local/state/kaizian/current`, the hooks go in
+`~/.config/kaizian/hooks/<name>.d/`, light or dark comes from `kaizian-theme-color`, and the
+font from `kaizian-font-current`.
 
-- Live theme syncing through Omarchy hooks
-- Live font syncing from Omarchy's system monospace font
-- Generates `~/.config/zed/themes/omazed.json` from `colors.toml` (fallback to `alacritty.toml`)
-- Support for Omarchy v3 and Omarchy v4 (Quattro)
-- One-time Zed theme selection on first run after install/update
-- Lightweight Bash workflow
+## Install
 
-## Installation
+On Kaizian, choose Zed as the editor (System Menu › Install › Editor › Zed, or
+`kaizian-install-editor-zed`). The integration itself ships with Kaizian.
 
-**Note**: Omazed is automatically installed on Omarchy (3.8.0 onwards) when installing Zed via the **Install > Editor** menu.
+From a checkout, `./kaizian-zed setup` works too: the script finds its generator and
+template beside itself, or in `/usr/share/kaizian-zed`.
 
-### OPR (Recommended)
+## How it works
 
-```bash
-yay -S omazed
-
-# Complete setup
-omazed setup
-```
-
-### Manual
-
-```bash
-git clone https://github.com/aps6/omazed.git
-cd omazed
-./install.sh
-```
-
-## How It Works
-
-1) Omazed ensures the Omarchy hook triggers `omazed set "$1"` on theme changes and `omazed set-font` on font changes.
-2) On first run after install/update, Omazed sets the Zed theme to `Omazed` once.
-3) On every theme change, Omazed regenerates `~/.config/zed/themes/omazed.json` from the current Omarchy palette.
-4) On every font change, Omazed updates Zed's `buffer_font_family` live.
+1. `kaizian-zed setup` installs two hooks with `kaizian-hook-install`:
+   `theme-set.d/kaizian-zed` runs `kaizian-zed set "$1"` and `font-set.d/kaizian-zed` runs
+   `kaizian-zed set-font "$1"`. Then it syncs once.
+2. On its first run, kaizian-zed sets Zed's theme to `Kaizian`, once; after that it never
+   overrides your choice.
+3. On every theme change it regenerates `~/.config/zed/themes/kaizian.json` from
+   `~/.local/state/kaizian/current/theme/colors.toml` (or the theme's `alacritty.toml`).
+   With glassy window transparency (`kaizian-hyprland-window-transparency`), the theme's
+   background is see-through.
+4. On every font change it sets Zed's `buffer_font_family`.
 
 ## Usage
 
 ```bash
-# Set up hooks and sync once
-omazed setup
-
-# Regenerate theme for the current Omarchy palette
-omazed sync
-
-# Generate theme (used by Omarchy hook)
-omazed set "theme-name"
+kaizian-zed setup   # install the hooks and sync once
+kaizian-zed sync    # regenerate the theme and font from the current Kaizian ones
 ```
-
-## Theme Generation
-
-Omazed's generator reads:
-- `~/.local/state/omarchy/current/theme/colors.toml` (Omarchy v4)
-- `~/.config/omarchy/current/theme/colors.toml` (Omarchy v3)
-- Falls back to `alacritty.toml` when needed
-
-The output is written directly to:
-- `~/.config/zed/themes/omazed.json`
-
-## Notes
-
-- Omazed only sets the Zed theme to `Omazed` once on first run after install/update.
-- After that, it never overrides your Zed theme selection.
 
 ## Troubleshooting
 
 ```bash
-# Verify hook exists (Omarchy v4)
-ls -la ~/.config/omarchy/hooks/theme-set.d/omazed
-
-# Verify hook exists (Omarchy v3)
-ls -la ~/.config/omarchy/hooks/theme-set
-
-# Manual regeneration test
-omazed sync
+ls -la ~/.config/kaizian/hooks/theme-set.d/kaizian-zed
+cat ~/.local/share/kaizian-zed/sync.log
+kaizian-zed sync
 ```
 
-## Support
+Issues: https://github.com/NobleDoodle/kaizian-zed/issues
 
-- Issues: https://github.com/aps6/omazed/issues
-- Discussions: https://github.com/aps6/omazed/discussions
+## License
+
+MIT, as upstream: see [LICENSE](LICENSE).

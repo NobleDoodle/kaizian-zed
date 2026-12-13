@@ -2,39 +2,40 @@
 
 set -euo pipefail
 
-OMARCHY_THEME_PATH_V4="$HOME/.local/state/omarchy/current/theme"
-OMARCHY_THEME_PATH_V3="$HOME/.config/omarchy/current/theme"
-OMARCHY_THEME_PATH="$OMARCHY_THEME_PATH_V3"
+# Kaizian's current theme: its colors.toml and rendered files, replaced on each switch;
+# its name in theme.name, rewritten on each switch.
+KAIZIAN_STATE_DIR="$HOME/.local/state/kaizian"   # as kaizian-theme-set writes it
+KAIZIAN_THEME_PATH="$KAIZIAN_STATE_DIR/current/theme"
+KAIZIAN_THEME_NAME_PATH="$KAIZIAN_STATE_DIR/current/theme.name"
 ZED_CONFIG_DIR="$HOME/.config/zed"
 ZED_THEMES_DIR="$ZED_CONFIG_DIR/themes"
 ZED_SETTINGS_PATH="$ZED_CONFIG_DIR/settings.json"
-LOG_FILE="$HOME/.local/share/omazed/sync.log"
-OMARCHY_HOOKS_DIR="$HOME/.config/omarchy/hooks"
-THEME_SET_HOOK="$OMARCHY_HOOKS_DIR/theme-set"
-INITIALIZED_MARKER="$HOME/.local/share/omazed/initialized"
+ZED_THEME_FILE="$ZED_THEMES_DIR/kaizian.json"
+DATA_DIR="$HOME/.local/share/kaizian-zed"
+LOG_FILE="$DATA_DIR/sync.log"
+INITIALIZED_MARKER="$DATA_DIR/initialized"
+KAIZIAN_HOOKS_DIR="$HOME/.config/kaizian/hooks"
 
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 GENERATOR_SCRIPT=""
 TEMPLATE_FILE=""
 FONT_SCRIPT=""
-for candidate_dir in "$SCRIPT_DIR" "$HOME/.local/bin" "/usr/bin"; do
-    if [[ -z "$GENERATOR_SCRIPT" ]]; then
-        if [[ -f "$candidate_dir/omazed-generator.sh" ]]; then
-            GENERATOR_SCRIPT="$candidate_dir/omazed-generator.sh"
-        elif [[ -f "$candidate_dir/omazed-converter.sh" ]]; then
-            GENERATOR_SCRIPT="$candidate_dir/omazed-converter.sh"
-        fi
+# A checkout keeps its helpers beside this script; Kaizian's package installs them in
+# /usr/share/kaizian-zed.
+for candidate_dir in "$SCRIPT_DIR" "$SCRIPT_DIR/../share/kaizian-zed" "/usr/share/kaizian-zed"; do
+    if [[ -z "$GENERATOR_SCRIPT" && -f "$candidate_dir/kaizian-zed-generator.sh" ]]; then
+        GENERATOR_SCRIPT="$candidate_dir/kaizian-zed-generator.sh"
     fi
-    if [[ -z "$TEMPLATE_FILE" && -f "$candidate_dir/omazed-theme.tpl" ]]; then
-        TEMPLATE_FILE="$candidate_dir/omazed-theme.tpl"
+    if [[ -z "$TEMPLATE_FILE" && -f "$candidate_dir/kaizian-zed-theme.tpl" ]]; then
+        TEMPLATE_FILE="$candidate_dir/kaizian-zed-theme.tpl"
     fi
-    if [[ -z "$FONT_SCRIPT" && -f "$candidate_dir/omazed-font.sh" ]]; then
-        FONT_SCRIPT="$candidate_dir/omazed-font.sh"
+    if [[ -z "$FONT_SCRIPT" && -f "$candidate_dir/kaizian-zed-font.sh" ]]; then
+        FONT_SCRIPT="$candidate_dir/kaizian-zed-font.sh"
     fi
 done
 
 if [[ -z "$GENERATOR_SCRIPT" || -z "$TEMPLATE_FILE" ]]; then
-    echo -e "${RED}Error: Could not find omazed-generator.sh or omazed-theme.tpl${NC}" >&2
+    echo "Error: Could not find kaizian-zed-generator.sh or kaizian-zed-theme.tpl" >&2
     exit 1
 fi
 
@@ -66,22 +67,6 @@ error() {
 echo -e "${RED}[ERROR]${NC} $*" | tee -a "$LOG_FILE" 2>/dev/null || true
 }
 
-detect_omarchy_version() {
-    if command -v omarchy-version >/dev/null 2>&1; then
-        local version
-        version=$(omarchy-version 2>/dev/null | cut -d. -f1)
-        if [[ "$version" =~ ^[0-9]+$ ]] && (( version >= 4 )); then
-            echo "v4"
-            return
-        fi
-    fi
-    if [[ -d "$OMARCHY_THEME_PATH_V4" ]]; then
-        echo "v4"
-    else
-        echo "v3"
-    fi
-}
-
 set_theme_from_name() {
     local theme_name="$1"
 
@@ -92,7 +77,7 @@ set_theme_from_name() {
 
     info "Setting Zed theme for: $theme_name"
 
-    local theme_file="$ZED_THEMES_DIR/omazed.json"
+    local theme_file="$ZED_THEME_FILE"
 
     info "Generating Zed theme..."
     if generate_zed_theme; then
@@ -108,98 +93,41 @@ set_theme_from_name() {
     return 0
 }
 
-check_omarchy_hook_support() {
-    if command -v omarchy-hook >/dev/null 2>&1; then
-        return 0
-    fi
-
-    if [[ -d "$HOME/.config/omarchy/hooks/theme-set.d" ]]; then
-        return 0
-    fi
-
-    if [[ -d "$HOME/.config/omarchy/hooks" ]]; then
-        return 0
-    fi
-
-    return 1
+# Kaizian runs every script in ~/.config/kaizian/hooks/<name>.d/ through kaizian-hook.
+check_kaizian_hook_support() {
+    command -v kaizian-hook >/dev/null 2>&1 || [[ -d "$KAIZIAN_HOOKS_DIR" ]]
 }
 
-setup_omarchy_hook() {
-
-    local hook_marker_start="# >>> omazed hook - do not edit >>>"
-    local hook_marker_end="# <<< omazed hook - do not edit <<<"
-    local hook_command='omazed set "$1"'
-    local version
-    version=$(detect_omarchy_version)
-
-    if [[ "$version" == "v4" ]]; then
-        # v4 uses .d directory
-        local hook_dir="$OMARCHY_HOOKS_DIR/theme-set.d"
-        mkdir -p "$hook_dir"
-        local v4_hook_file="$hook_dir/omazed"
-
-        cat > "$v4_hook_file" << 'EOF'
-#!/bin/bash
-omazed set "$1"
-EOF
-        chmod +x "$v4_hook_file"
-        local font_hook_dir="$OMARCHY_HOOKS_DIR/font-set.d"
-        mkdir -p "$font_hook_dir"
-        local v4_font_hook_file="$font_hook_dir/omazed"
-
-        cat > "$v4_font_hook_file" << 'EOF'
-#!/bin/bash
-omazed set-font "$1"
-EOF
-        chmod +x "$v4_font_hook_file"
-        info "Created v4 omarchy font hook: $v4_font_hook_file"
-
-        info "Created v4 omarchy hook: $v4_hook_file"
-
-        # Cleanup old v3 hook if it exists
-        if [[ -f "$THEME_SET_HOOK" ]] && grep -q "$hook_marker_start" "$THEME_SET_HOOK" 2>/dev/null; then
-            sed -i "/$hook_marker_start/,/$hook_marker_end/d" "$THEME_SET_HOOK"
-            info "Removed legacy v3 omazed hook"
-        fi
-        success "✓ Omarchy hook configured (v4)"
+install_hook() {
+    local type="$1" body="$2" tmp_dir
+    tmp_dir=$(mktemp -d)
+    printf '#!/bin/bash\n%s\n' "$body" > "$tmp_dir/kaizian-zed"
+    if command -v kaizian-hook-install >/dev/null 2>&1; then
+        kaizian-hook-install "$type" "$tmp_dir/kaizian-zed" >/dev/null
     else
-        # v3 uses single file injection
-        if [[ ! -f "$THEME_SET_HOOK" ]]; then
-            cat > "$THEME_SET_HOOK" << 'EOF'
-#!/bin/bash
-# This hook is called with the snake-cased name of the theme that has just been set.
-EOF
-            chmod +x "$THEME_SET_HOOK"
-            info "Created theme-set hook file"
-        fi
-
-        if grep -q "$hook_marker_start" "$THEME_SET_HOOK" 2>/dev/null; then
-            sed -i "/$hook_marker_start/,/$hook_marker_end/d" "$THEME_SET_HOOK"
-            info "Removed old omazed hook"
-        fi
-
-        cat >> "$THEME_SET_HOOK" << EOF
-
-$hook_marker_start
-$hook_command
-$hook_marker_end
-EOF
-
-        chmod +x "$THEME_SET_HOOK"
-        success "✓ Omarchy hook configured (v3)"
+        mkdir -p "$KAIZIAN_HOOKS_DIR/$type.d"
+        install -m 0755 "$tmp_dir/kaizian-zed" "$KAIZIAN_HOOKS_DIR/$type.d/kaizian-zed"
     fi
+    rm -rf "$tmp_dir"
+    info "Installed $type hook: $KAIZIAN_HOOKS_DIR/$type.d/kaizian-zed"
+}
+
+setup_kaizian_hooks() {
+    install_hook theme-set 'kaizian-zed set "$1"'
+    install_hook font-set 'kaizian-zed set-font "$1"'
+    success "Kaizian theme and font hooks configured"
 }
 
 setup_user() {
-    info "Setting up Omazed for user: $USER"
+    info "Setting up kaizian-zed for user: $USER"
     echo ""
 
     mkdir -p "$ZED_THEMES_DIR"
 
-    if check_omarchy_hook_support; then
-        setup_omarchy_hook
+    if check_kaizian_hook_support; then
+        setup_kaizian_hooks
     else
-        error "Omarchy hook system not available. Please update omarchy or install a older version of omazed < 1.2"
+        error "Kaizian's hooks are not available (no kaizian-hook, no ~/.config/kaizian/hooks)"
         return 1
     fi
 
@@ -208,55 +136,22 @@ setup_user() {
     echo ""
     success "Setup complete!"
     echo ""
-    success "🎉 Omazed is ready!"
-    info "Change your Omarchy theme and watch Zed follow along automatically!"
+    success "Zed follows Kaizian's theme and font"
+    info "Change your Kaizian theme and Zed follows along"
     return 0
 }
 
 get_current_theme() {
     local theme=""
-    local version
-    version=$(detect_omarchy_version)
-
-    local theme_name_path="$HOME/.config/omarchy/current/theme.name"
-    if [[ "$version" == "v4" ]]; then
-        theme_name_path="$HOME/.local/state/omarchy/current/theme.name"
-        OMARCHY_THEME_PATH="$OMARCHY_THEME_PATH_V4"
-    else
-        OMARCHY_THEME_PATH="$OMARCHY_THEME_PATH_V3"
+    if [[ -f "$KAIZIAN_THEME_NAME_PATH" ]]; then
+        theme=$(tr -d '\n\r' < "$KAIZIAN_THEME_NAME_PATH" 2>/dev/null || echo "")
     fi
-
-    if [[ -f "$theme_name_path" ]]; then
-        theme=$(cat "$theme_name_path" 2>/dev/null | tr -d '\n\r' || echo "")
-    fi
-
-    if [[ -z "$theme" && -f "$OMARCHY_THEME_PATH" ]]; then
-        theme=$(cat "$OMARCHY_THEME_PATH" 2>/dev/null | tr -d '\n\r' || echo "")
-    fi
-
-    if [[ -z "$theme" && -L "$OMARCHY_THEME_PATH" ]]; then
-        local link_target
-        link_target=$(readlink "$OMARCHY_THEME_PATH" 2>/dev/null || echo "")
-        if [[ -n "$link_target" ]]; then
-            theme=$(basename "$link_target" | sed 's/\.theme$//' || echo "")
-        fi
-    fi
-
     echo "$theme"
 }
 
 generate_zed_theme() {
-    # Resolve the correct theme path based on detected version
-    local version
-    version=$(detect_omarchy_version)
-    if [[ "$version" == "v4" ]]; then
-        OMARCHY_THEME_PATH="$OMARCHY_THEME_PATH_V4"
-    else
-        OMARCHY_THEME_PATH="$OMARCHY_THEME_PATH_V3"
-    fi
-
-    local colors_toml="$OMARCHY_THEME_PATH/colors.toml"
-    local alacritty_toml="$OMARCHY_THEME_PATH/alacritty.toml"
+    local colors_toml="$KAIZIAN_THEME_PATH/colors.toml"
+    local alacritty_toml="$KAIZIAN_THEME_PATH/alacritty.toml"
     local source_file="$colors_toml"
     local appearance="dark"
 
@@ -282,8 +177,11 @@ generate_zed_theme() {
         return 1
     fi
 
-    # Check for light mode — v4 uses mode= in colors.toml, v3 uses light.mode file
-    if [[ -f "$OMARCHY_THEME_PATH/light.mode" ]]; then
+    # Light or dark: kaizian-theme-color resolves it as the rest of the desktop does (the
+    # mode key, a light.mode file, or the background's luminance).
+    if [[ -f "$colors_toml" ]] && command -v kaizian-theme-color >/dev/null 2>&1; then
+        [[ "$(kaizian-theme-color --file "$colors_toml" mode 2>/dev/null)" == "light" ]] && appearance="light"
+    elif [[ -f "$KAIZIAN_THEME_PATH/light.mode" ]]; then
         appearance="light"
     elif grep -qE '^mode\s*=\s*"light"' "$colors_toml" 2>/dev/null; then
         appearance="light"
@@ -292,7 +190,7 @@ generate_zed_theme() {
     info "Generating Zed theme from colors..."
     info "Source: $source_file"
     info "Template: $TEMPLATE_FILE"
-    info "Target: $ZED_THEMES_DIR/omazed.json"
+    info "Target: $ZED_THEME_FILE"
     info "Appearance: $appearance"
 
     local window_appearance
@@ -314,7 +212,7 @@ generate_zed_theme() {
 }
 
 set_initial_theme_once() {
-    local theme_name="Omazed"
+    local theme_name="Kaizian"
 
     if [[ -f "$INITIALIZED_MARKER" ]]; then
         return 0
@@ -412,9 +310,9 @@ sync_all() {
     return "$result"
 }
 
-# "blurred" when Omarchy's window transparency is glassy; anything else (or a failing command) is opaque.
+# "blurred" when Kaizian's window transparency is glassy; anything else (or a failing command) is opaque.
 detect_window_appearance() {
-    if [[ "$(omarchy hyprland window transparency 2>/dev/null)" == "glassy" ]]; then
+    if [[ "$(kaizian-hyprland-window-transparency 2>/dev/null)" == "glassy" ]]; then
         echo blurred
     else
         echo opaque
@@ -426,11 +324,11 @@ sync_theme() {
     current_theme=$(get_current_theme)
 
     if [[ -z "$current_theme" ]]; then
-        warn "Could not determine current Omarchy theme"
+        warn "Could not determine the current Kaizian theme ($KAIZIAN_THEME_NAME_PATH)"
         return 1
     fi
 
-    local theme_file="$ZED_THEMES_DIR/omazed.json"
+    local theme_file="$ZED_THEME_FILE"
     if [[ -f "$theme_file" ]]; then
         rm -f "$theme_file"
     fi
@@ -460,7 +358,7 @@ trap 'error "Interrupted"; exit 1' INT TERM
 
 usage() {
     cat << EOF
-Omazed - Live theme switching for zed in omarchy
+kaizian-zed - Zed follows Kaizian's theme and font
 
 USAGE:
     $0 [COMMAND] [OPTIONS]
@@ -468,15 +366,15 @@ USAGE:
 COMMANDS:
     setup       Set up themes and automatic theme sync hook
     sync        Sync theme once and exit
-    set         Set theme by name (used by omarchy hooks)
-    set-font    Set font by name (used by omarchy hooks)
+    set         Regenerate the theme; the name is the one just set (theme-set hook)
+    set-font    Set Zed's buffer font (font-set hook; current font when no name)
 
 OPTIONS:
     -h, --help  Show this help
 
 EXAMPLES:
-    $0 set "tokyo-night"    # Set Zed theme to Tokyo Night
-    $0 sync   # Set Zed theme with system theme
+    $0 setup  # Install the hooks and sync once
+    $0 sync   # Regenerate the Zed theme from the current Kaizian theme
 
 EOF
 }
@@ -534,7 +432,7 @@ main() {
         set)
             if [[ -z "$theme_arg" ]]; then
                 error "Theme name required for 'set' command"
-                error "Usage: omazed set \"theme-name\""
+                error "Usage: kaizian-zed set \"theme-name\""
                 exit 1
             fi
             set_theme_from_name "$theme_arg"

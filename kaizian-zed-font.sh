@@ -16,16 +16,12 @@ success() { echo -e "${GREEN}✓${NC} $1"; }
 error() { echo -e "${RED}✗${NC} $1" >&2; }
 warn() { echo -e "${YELLOW}⚠${NC} $1"; }
 
+# Kaizian's monospace font: kaizian-font-current (fontconfig's monospace alias, which
+# kaizian-font-set rewrites), or fc-match itself without it.
 get_current_font() {
-    local state_font="$HOME/.local/state/omarchy/current/font.txt"
-    if [[ -f "$state_font" ]]; then
-        cat "$state_font"
-        return 0
-    fi
-
     local font=""
-    if command -v omarchy >/dev/null 2>&1; then
-        font=$(omarchy font current 2>/dev/null || true)
+    if command -v kaizian-font-current >/dev/null 2>&1; then
+        font=$(kaizian-font-current 2>/dev/null || true)
     fi
 
     if [[ -z "$font" ]] && command -v fc-match >/dev/null 2>&1; then
@@ -87,7 +83,7 @@ main() {
     fi
 
     if [[ -z "$current_font" ]]; then
-        warn "Could not determine current Omarchy font"
+        warn "Could not determine the current Kaizian font"
         return 1
     fi
 

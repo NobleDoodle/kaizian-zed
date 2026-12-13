@@ -1,10 +1,10 @@
 {
   "$schema": "https://zed.dev/schema/themes/v0.2.0.json",
-  "name": "Omazed",
+  "name": "Kaizian",
   "author": "APS",
   "themes": [
     {
-      "name": "Omazed",
+      "name": "Kaizian",
       "appearance": "{{appearance}}",
       "style": {
         "background.appearance": "{{window_appearance}}",

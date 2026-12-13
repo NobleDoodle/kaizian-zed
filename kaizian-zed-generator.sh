@@ -1,13 +1,13 @@
 #!/bin/bash
 
-# Omazed Generator - Convert Omarchy colors.toml (or Alacritty TOML) to Zed theme JSON
+# kaizian-zed generator - convert a Kaizian theme's colors.toml (or an Alacritty TOML) to Zed theme JSON
 
 set -euo pipefail
 
 show_usage() {
     echo "Usage: $0 <colors_toml_or_alacritty_file> [output_directory] [template_file] [appearance] [window_appearance]"
     echo ""
-    echo "Generate Omazed Zed theme JSON"
+    echo "Generate the Kaizian Zed theme JSON"
     echo ""
     echo "Arguments:"
     echo "  colors_toml_or_alacritty_file  Path to colors.toml or alacritty.toml file"
@@ -362,7 +362,7 @@ validate_green() {
 parse_colors_toml() {
     local file_path="$1"
 
-    # Temporary vars for v4 semantic names (applied after loop)
+    # Temporary vars for semantic names (applied after loop)
     local _red="" _green="" _yellow="" _blue="" _magenta="" _cyan=""
     local _bright_red="" _bright_green="" _bright_yellow="" _bright_blue=""
     local _bright_magenta="" _bright_cyan=""
@@ -392,7 +392,7 @@ parse_colors_toml() {
         fi
 
         case "$key" in
-            # Shared keys (both v3 and v4)
+            # Shared keys (ANSI-only and semantic palettes)
             accent) accent=$(normalize_hex_color "$value") ;;
             cursor) cursor=$(normalize_hex_color "$value") ;;
             foreground) foreground=$(normalize_hex_color "$value") ;;
@@ -400,7 +400,7 @@ parse_colors_toml() {
             selection|selection_background) selection_background=$(normalize_hex_color "$value") ;;
             selection_foreground) selection_foreground=$(normalize_hex_color "$value") ;;
 
-            # v3 ANSI color slots
+            # ANSI color slots
             color0)  color0=$(normalize_hex_color "$value") ;;
             color1)  color1=$(normalize_hex_color "$value") ;;
             color2)  color2=$(normalize_hex_color "$value") ;;
@@ -418,7 +418,7 @@ parse_colors_toml() {
             color14) color14=$(normalize_hex_color "$value") ;;
             color15) color15=$(normalize_hex_color "$value") ;;
 
-            # v4 semantic color names
+            # Semantic color names
             mode) _mode="$value" ;;
             muted) _v4_muted=$(normalize_hex_color "$value") ;;
             red)    _red=$(normalize_hex_color "$value") ;;
@@ -442,7 +442,7 @@ parse_colors_toml() {
         esac
     done < "$file_path"
 
-    # Map v4 semantic names → ANSI slots (only if the ANSI slot wasn't already set)
+    # Map semantic names → ANSI slots (only if the ANSI slot wasn't already set)
     # color0=black(bg), color1=red, color2=green, color3=yellow, color4=blue,
     # color5=magenta, color6=cyan, color7=white(fg)
     # color8-15 are the bright variants
@@ -463,7 +463,7 @@ parse_colors_toml() {
     [[ -z "$color14" && -n "$_bright_cyan" ]]  && color14="$_bright_cyan"
     [[ -z "$color15" && -n "$foreground" ]]    && color15="$foreground"
 
-    # If v4 mode field is present, override appearance
+    # If the mode field is present, override appearance
     if [[ "$_mode" == "light" ]]; then
         appearance="light"
     elif [[ "$_mode" == "dark" ]]; then
@@ -556,8 +556,8 @@ finalize_palette_defaults() {
 }
 
 compute_derived_colors() {
-    # Prefer v4 theme-author-provided values when available,
-    # otherwise compute from base colors (v3 fallback)
+    # Prefer theme-author-provided semantic values when available,
+    # otherwise compute from base colors (ANSI-only palettes)
     if [[ -n "$_v4_dark_background" ]]; then
         background_darker="$_v4_dark_background"
     elif [[ "$appearance" == "light" ]]; then
@@ -755,7 +755,7 @@ main() {
     color14=""
     color15=""
 
-    # v4 derived color vars (set by parse_colors_toml, read by compute_derived_colors)
+    # Semantic derived color vars (set by parse_colors_toml, read by compute_derived_colors)
     _v4_muted=""
     _v4_dark_background=""
     _v4_darker_background=""
@@ -767,7 +767,7 @@ main() {
     local script_dir
     script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
     if [[ -z "$template_file" ]]; then
-        template_file="$script_dir/omazed-theme.tpl"
+        template_file="$script_dir/kaizian-zed-theme.tpl"
     fi
 
     if [[ ! -f "$input_file" ]]; then
@@ -809,12 +809,12 @@ main() {
 
     mkdir -p "$output_dir"
 
-    local output_file="$output_dir/omazed.json"
+    local output_file="$output_dir/kaizian.json"
 
     render_template "$template_file" "$output_file"
 
     echo "Generated theme saved to: $output_file"
-    echo "Theme name: Omazed"
+    echo "Theme name: Kaizian"
     echo "Template: $template_file"
     echo "Appearance: $appearance"
 }
